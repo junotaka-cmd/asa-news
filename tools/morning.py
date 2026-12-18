@@ -13,7 +13,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from widget_data import make, dump
 
 SITE = "https://junotaka-cmd.github.io/asa-news/"
-DROP_SECTIONS = ("朝の定点情報", "関心枠", "今回の欠け")   # 「今回の欠け」以降はすべて外す
+DROP_SECTIONS = ("朝の定点情報", "関心枠", "仕組みの変更", "今回の欠け")   # 「今回の欠け」以降はすべて外す
+LOCAL = re.compile(r"八王子|三鷹|下連雀|登園")   # 残った行でも、住まいの辺りが分かる行は外す
 DROP_TAGS = ("Olive", "カード")
 DROP_SUBS = ("地域",)
 
@@ -44,6 +45,8 @@ def public(md):
             if mode in ("keep", "sub"):
                 mode = "sub" if line[5:].strip().startswith(DROP_SUBS) else "keep"
         if mode in ("section", "item", "sub", "end"):
+            continue
+        if LOCAL.search(line) and not line.startswith("#"):
             continue
         out.append(line)
     # 目次から外した項目の行を消す
