@@ -5,7 +5,7 @@
   python3 asa-news/tools/morning.py issues/YYYY-MM-DD.md asa-news data.json
 
 - asa-news/issues/YYYY-MM-DD.md に公開版の号を書き、asa-news/issues/index.json を最新3号にする。
-- 公開版からは、朝の定点情報・関心枠・Olive などカードの項目・「#### 地域」の小見出し・「今回の欠け」以降を外す。
+- 公開版からは、朝の定点情報・関心枠・仕組みの変更と「今回の欠け」以降を外す（地域とカードの項目は載せる。隊長の指示、2026-12-18）。
 - data.json は widget_data.py と同じ形。公開版に残った項目にだけ url（公開ページのその記事）を付ける。
 """
 import json, os, re, sys
@@ -14,9 +14,8 @@ from widget_data import make, dump
 
 SITE = "https://junotaka-cmd.github.io/asa-news/"
 DROP_SECTIONS = ("朝の定点情報", "関心枠", "仕組みの変更", "今回の欠け")   # 「今回の欠け」以降はすべて外す
-LOCAL = re.compile(r"八王子|三鷹|下連雀|登園")   # 残った行でも、住まいの辺りが分かる行は外す
-DROP_TAGS = ("Olive", "カード")
-DROP_SUBS = ("地域",)
+DROP_TAGS = ()
+DROP_SUBS = ()
 
 
 def public(md):
@@ -35,7 +34,7 @@ def public(md):
         elif line.startswith("### "):
             m = re.match(r"###\s+([\d-]+)\.", line)
             tags = re.findall(r"【([^】]+)】", line)
-            if mode == "section" or any(t.startswith(DROP_TAGS) for t in tags):
+            if mode == "section" or (DROP_TAGS and any(t.startswith(DROP_TAGS) for t in tags)):
                 if m:
                     dropped.add(m.group(1))
                 mode = "item" if mode != "section" else "section"
@@ -43,10 +42,8 @@ def public(md):
                 mode = "keep"
         elif line.startswith("#### "):
             if mode in ("keep", "sub"):
-                mode = "sub" if line[5:].strip().startswith(DROP_SUBS) else "keep"
+                mode = "sub" if (DROP_SUBS and line[5:].strip().startswith(DROP_SUBS)) else "keep"
         if mode in ("section", "item", "sub", "end"):
-            continue
-        if LOCAL.search(line) and not line.startswith("#"):
             continue
         out.append(line)
     # 目次から外した項目の行を消す
