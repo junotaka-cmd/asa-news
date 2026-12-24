@@ -5,8 +5,8 @@
 号の形（# 題 / ## 欄 / ### 番号. 【札】見出し / - **何が**： / > 話すなら：「…」）に依存する。
 形が崩れて見出しが1件も取れないときは終了コード1で止まる。
 """
-import json, re, sys
-from datetime import datetime, timezone
+import json, os, re, sys
+from datetime import date as Date, datetime, timezone
 
 LIMIT = 16000          # data.json の上限（バイト）
 KEEP = 120             # 要点などの1項目の目安の字数
@@ -38,6 +38,14 @@ def make(path):
         y, mo, d, wd, no = m.groups()
         date = f"{y}-{int(mo):02d}-{int(d):02d}"
         label = f"{int(mo)}/{int(d)}（{wd}）"
+    else:
+        # 題の書き方が崩れた日は、日付をファイル名から取る（ここで止まるとウィジェットが前の日のまま残る）
+        f = re.match(r"(\d{4})-(\d{2})-(\d{2})\.md$", os.path.basename(path))
+        if f:
+            day = Date(*map(int, f.groups()))
+            date, label = day.isoformat(), f"{day.month}/{day.day}（{'月火水木金土日'[day.weekday()]}）"
+        num = re.search(r"第\d+号", lines[0] if lines else "")
+        no = num.group(0) if num else ""
     items, sec, cur, sub = [], "", None, ""
     for raw in lines:
         line = raw.rstrip()
@@ -63,12 +71,12 @@ def make(path):
         if line.startswith("#### "):
             sub = line[5:].strip()
             continue
-        b = re.match(r"-\s*\*\*(何が|なぜ重要|次は)\*\*[：:]\s*(.*)", line)
+        b = re.match(r"-\s*\*\*(何が|なぜ重要|次は)(?:\*\*[：:＝=]|[：:＝=]\*\*)\s*(.*)", line)
         if b:
             key = {"何が": "what", "なぜ重要": "why", "次は": "next"}[b.group(1)]
             cur[key] = first_sentences(plain(b.group(2)))
             continue
-        t = re.match(r">\s*話すなら[：:]\s*「?(.*?)」?\s*$", line)
+        t = re.match(r">\s*話すなら[：:＝=]\s*「?(.*?)」?\s*$", line)
         if t and not cur["talk"]:
             cur["talk"] = first_sentences(plain(t.group(1)))
             continue

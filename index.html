@@ -91,20 +91,33 @@ rt{font-size:.5em}
       ruby(box, map); msg.hidden = true; jump(item);
     }).catch(() => { msg.textContent = 'この号を読み込めませんでした。時間をおいて開き直してください。'; });
   }
+  // 一覧（最新3号）にない号：ファイルがあればタブを足して開く。まだ届いていなければ、別の号を黙って出さずにそう書く
+  function other(h) {
+    const file = 'issues/' + h.issue.slice(1) + '.md', p = h.issue.slice(1).split('-'), day = +p[1] + '/' + +p[2];
+    fetch(file, { cache: 'no-cache' }).then(r => {
+      if (r.status !== 404 && !r.ok) throw 0;
+      if (r.ok) { list.push({ file, label: day, no: '' }); addTab(list.length - 1); show(list.length - 1, h.item); return; }
+      shown = -1; box.innerHTML = '';
+      Array.from(tabs.children).forEach(b => b.setAttribute('aria-selected', 'false'));
+      msg.hidden = false; msg.textContent = day + 'の号は、まだこのページに届いていません。上のボタンから前の号を読めます。';
+    }).catch(() => { msg.hidden = false; msg.textContent = 'この号を読み込めませんでした。時間をおいて開き直してください。'; });
+  }
+  function addTab(i) {
+    const it = list[i], b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab');
+    b.textContent = it.label + (it.no ? '　' + it.no : '');
+    b.onclick = () => { history.replaceState(null, '', '#' + key(it.file)); show(i); };
+    tabs.appendChild(b);
+  }
   function route() {
     const h = parse(location.hash.slice(1));
     let idx = list.findIndex(it => key(it.file) === h.issue);
+    if (idx < 0 && h.issue) { other(h); return; }
     if (idx < 0) idx = shown >= 0 ? shown : 0;
     show(idx, h.item);
   }
   fetch('issues/index.json', { cache: 'no-cache' }).then(r => r.json()).then(d => {
     list = d.issues || [];
-    list.forEach((it, i) => {
-      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab');
-      b.textContent = it.label + '　' + it.no;
-      b.onclick = () => { history.replaceState(null, '', '#' + key(it.file)); show(i); };
-      tabs.appendChild(b);
-    });
+    list.forEach((it, i) => addTab(i));
     route();
     window.addEventListener('hashchange', route);
   }).catch(() => { msg.textContent = '号の一覧を読み込めませんでした。'; });
